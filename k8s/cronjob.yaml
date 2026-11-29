@@ -54,7 +54,7 @@ spec:
             node-pool: ovh-heavy
           containers:
             - name: warehouse-sync
-              image: harbor.e-dani.com/homelab/shopify-sync-app@sha256:ac4a6b7d6561f283775ac651f7e3364ed9cc78ae4fcb83418c4ac4bbe943eb0b
+              image: harbor.e-dani.com/homelab/shopify-sync-app@sha256:0b64fcdf9dc8a423dbdf68b7a4c6644f00f7d695f4cd0aed75bafa6fc60162fc
               imagePullPolicy: IfNotPresent
               workingDir: /app
               command:
