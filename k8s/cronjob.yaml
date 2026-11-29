@@ -1,23 +1,23 @@
-# PLANTILLA DEL JOB (C-2, SC-6603 fila #65 de SC-5806 «Events, never polling»): desde el
-# 25-11-2026 este CronJob NO se programa — `suspend: true` + `0 0 31 2 *` (31 de febrero:
-# nunca). Daniel decidió migrar los CronJobs de casa a eventos **sin red**: no queda
-# barrido diario que recupere lo que un evento pierda. El manifiesto sigue aquí porque
-# `synapse-adapter-k8s` (`k8s.job_from_cronjob`) construye el Job a partir de este
-# `jobTemplate` — borrarlo dejaría los eventos sin plantilla — y porque el `flock` de
-# /state del comando es lo que pone en fila el barrido manual y los Jobs de evento.
+# PLANTILLA DEL JOB Y RED DIARIA (C-1, SKIRM-759, Dani 29-11-2026): el CronJob vuelve a
+# programarse cada día a las 04:17 de Madrid. Los eventos siguen siendo el camino (el Job
+# de un SKU se lanza en el momento, con SOLO_SKU), y este barrido es la red que recupera lo
+# que un evento no cubre: recepciones y estibas hechas en la app de Picqer, cajas
+# renombradas en Picqer —que no emiten ningún webhook— y eventos perdidos. El manifiesto es
+# además la plantilla: `synapse-adapter-k8s` (`k8s.job_from_cronjob`) construye el Job de
+# evento a partir de este `jobTemplate`, y el `flock` de /state del comando es lo que pone
+# en fila el barrido y los Jobs de evento.
 #
-# Qué lo dispara (todo por evento):
-#   - `picqer.skirmshop.product.moved`   (move en el picker)                      → SOLO_SKU
-#   - `picqer.skirmshop.product.changed` (edición de la ficha: código de proveedor) → SOLO_SKU
+# Qué lo dispara por evento (todo lo demás es el barrido diario):
+#   - `picqer.skirmshop.product.moved`   (move en el picker, o stock que cambia de caja)  → SOLO_SKU
+#   - `picqer.skirmshop.product.changed` (edición de la ficha: código de proveedor)       → SOLO_SKU
 #   - `eventos.shopify-sync.product_changed` (Shopify→Picqer: el receptor de pesos publica
 #     una pista por SKU en `POST /eventos` cuando Shopify entrega products/create|update)
 # Los dos primeros los lanza el workflow synapse `skirmshop.k8s.shopify-sync-warehouse`;
 # el tercero, `skirmshop.k8s.shopify-sync-warehouse-shopify`.
 #
-# Qué se pierde al quitar la red (aceptado en C-2, 25-11-2026): un evento perdido no lo
-# recupera nadie hasta que ese SKU vuelva a tocarse, hasta el reloj único de la ola 2 de
-# SC-5806, o hasta que alguien lance el barrido a mano
-# (`node dist/scripts/sync-warehouse-locations.js sync` sin `SOLO_SKU`).
+# El barrido no es silencioso: cada ubicación que tiene que corregir la manda como alerta
+# `WarehouseLocationDrift` a Alertmanager → Keep → una Request de ops-watch que investiga
+# por qué ese cambio no llegó como evento (SKIRM-759).
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -26,9 +26,9 @@ metadata:
     app.kubernetes.io/name: shopify-sync
     app.kubernetes.io/component: cron
 spec:
-  schedule: "0 0 31 2 *" # nunca (31 de febrero): ver el bloque de arriba — solo plantilla del Job
+  schedule: "17 4 * * *" # la red diaria; el Job de evento lo lanza synapse con SOLO_SKU
   timeZone: Europe/Madrid
-  suspend: true # C-2: la red diaria fuera; el Job lo lanza synapse
+  suspend: false # C-1 (SKIRM-759): red declarada, además de la plantilla del Job
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 600
   successfulJobsHistoryLimit: 3
