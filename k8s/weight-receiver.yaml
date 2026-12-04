@@ -16,8 +16,6 @@ spec:
   template:
     metadata:
       annotations:
-        # SC-7082: prueba del aviso deploy.funcional (se revierte en la PR siguiente)
-        sc7082.e-dani.com/prueba-aviso: "2026-12-04"
       labels:
         app.kubernetes.io/name: shopify-sync-weight-receiver
     spec:
